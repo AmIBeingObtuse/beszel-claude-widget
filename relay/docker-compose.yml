@@ -1,0 +1,35 @@
+# Beszel widget relay
+# Signs in to your Beszel hub as a READ-ONLY user and serves a trimmed,
+# password-free list of systems at /widget/systems for the phone widget.
+#
+# Run on: the machine that runs your Beszel hub container, inside this folder.
+# Secrets live in .env (copy .env.example). Never commit .env.
+
+services:
+  beszel-widget-relay:
+    image: python:3.12-alpine
+    container_name: beszel-widget-relay
+    restart: unless-stopped
+    user: "65534:65534"          # nobody
+    read_only: true
+    env_file: .env               # BESZEL_EMAIL and BESZEL_PASSWORD
+    environment:
+      # <hub container name>:<port> on the shared Docker network.
+      # Beszel listens on 8090 by default.
+      BESZEL_URL: http://beszel:8090
+      # CACHE_SECONDS: "20"      # how long one answer is reused
+    volumes:
+      - ./relay.py:/app/relay.py:ro
+    command: ["python", "-u", "/app/relay.py"]
+    networks:
+      - beszel_net
+    # Publish the port if your reverse proxy is NOT on the same Docker
+    # network (another host, or Nginx Proxy Manager pointing at a LAN IP).
+    # Then firewall port 8099 so only the proxy can reach it.
+    # ports:
+    #   - "8099:8099"
+
+networks:
+  beszel_net:
+    external: true
+    name: CHANGE_ME   # the Docker network your Beszel hub is on (see README, step 3)
